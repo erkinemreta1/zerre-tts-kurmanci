@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="tr">
+<html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -48,15 +48,15 @@
   <body>
     <main>
       <h1>Zerre Kurmancî</h1>
-      <p class="tagline">Kurmancî metni tarayıcında sese çevir. Yazdığın metin cihazında kalır.</p>
+      <p class="tagline">Turn Kurmancî text into speech in your browser. Your text stays on your device.</p>
 
       <div class="card">
-        <textarea id="text" aria-label="Kurmancî metin" maxlength="1200" spellcheck="false">Silav, tu çawa yî? Ez li malm. Imro hewa gelek xweş e.</textarea>
+        <textarea id="text" lang="ku" aria-label="Kurmancî text" maxlength="1200" spellcheck="false">Silav, tu çawa yî? Ez li malm. Imro hewa gelek xweş e.</textarea>
         <div class="row">
-          <label for="speed">Hız</label>
+          <label for="speed">Speed</label>
           <input id="speed" type="number" min="0.5" max="2" step="0.05" value="1" style="width: 5rem" />
-          <button id="speak" disabled>Konuş</button>
-          <span id="status" role="status">Model yükleniyor…</span>
+          <button id="speak" disabled>Speak</button>
+          <span id="status" role="status">Loading model…</span>
         </div>
         <div class="meter"><div id="progress"></div></div>
         <div id="phonemes"></div>
@@ -68,7 +68,7 @@
       </footer>
     </main>
     <script>
-      const worker = new Worker("worker.js?v=ku-1");
+      const worker = new Worker("worker.js?v=ku-1-en");
       const speak = document.getElementById("speak");
       const status = document.getElementById("status");
       const progress = document.getElementById("progress");
@@ -83,11 +83,11 @@
         speak.disabled = false;
         progress.style.width = "100%";
       }
-      window.addEventListener("error", (event) => fail(`Hata: ${event.message}`));
-      window.addEventListener("unhandledrejection", (event) => fail(`Hata: ${event.reason}`));
+      window.addEventListener("error", (event) => fail(`Error: ${event.message}`));
+      window.addEventListener("unhandledrejection", (event) => fail(`Error: ${event.reason}`));
 
       const AudioContextClass = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContextClass) fail("Tarayıcı Web Audio desteklemiyor.");
+      if (!AudioContextClass) fail("This browser does not support Web Audio.");
 
       // onnxruntime-web ships a SIMD build; Safari before 16.4 has no SIMD, and
       // the runtime then fails with a terse TypeError. Say so plainly instead.
@@ -100,7 +100,7 @@
         }
       })();
       if (!simd) {
-        fail("Bu tarayıcı WebAssembly SIMD desteklemiyor. Safari 16.4+ veya güncel Chrome deneyin.");
+        fail("This browser does not support WebAssembly SIMD. Try Safari 16.4+ or a current version of Chrome.");
       }
       let sampleRate = 24000;
       let context = null;
@@ -146,24 +146,24 @@
         source.start();
       }
 
-      worker.onerror = (event) => fail(`Hata: ${event.message}`);
+      worker.onerror = (event) => fail(`Error: ${event.message}`);
       worker.onmessage = ({ data }) => {
         if (data.type === "status") {
           status.textContent = data.text;
           progress.style.width = `${Math.round((data.progress || 0) * 100)}%`;
         } else if (data.type === "ready") {
           sampleRate = data.sampleRate;
-          status.textContent = "Hazır";
+          status.textContent = "Ready";
           progress.style.width = "100%";
           speak.disabled = false;
         } else if (data.type === "sentence") {
           queue.push(data.audio);
           playNext();
         } else if (data.type === "done") {
-          phonemes.textContent = `son çıktı: ${data.audio.length} örnek, ${Math.round(data.totalTime)} ms ` +
-            `(fonem ${Math.round(data.phonemeTime)} ms, model ${Math.round(data.modelTime)} ms)`;
+          phonemes.textContent = `Output: ${data.audio.length} samples, ${Math.round(data.totalTime)} ms ` +
+            `(phonemes ${Math.round(data.phonemeTime)} ms, model ${Math.round(data.modelTime)} ms)`;
           speak.disabled = false;
-          status.textContent = "Hazır";
+          status.textContent = "Ready";
         } else if (data.type === "error") {
           status.textContent = data.message;
           speak.disabled = false;
@@ -178,7 +178,7 @@
         context.resume();
         queue = [];
         speak.disabled = true;
-        status.textContent = "Sentezleniyor…";
+        status.textContent = "Synthesizing…";
         current += 1;
         worker.postMessage({ type: "speak", id: current, text: text.value, voice: 0, speed: Math.min(2, Math.max(0.5, Number(speed.value) || 1)) });
       });

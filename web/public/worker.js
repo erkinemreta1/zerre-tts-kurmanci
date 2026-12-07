@@ -20,7 +20,7 @@ for (const base of CDNS) {
   }
 }
 if (!ORT) {
-  postMessage({ type: "error", message: "Model çalışma zamanı yüklenemedi (ağ, CDN veya tarayıcı engeli).", plain: true });
+  postMessage({ type: "error", message: "Could not load the model runtime. Check your connection and browser settings.", plain: true });
 }
 
 async function fetchBytes(url, label) {
@@ -104,7 +104,7 @@ async function speak({ id, text, voice, speed }) {
     const phones = phonemize(sentences[index]);
     phonemeTime += performance.now() - mark;
     if (!phones) continue;
-    if (phones.ids.length > 160) throw new Error("Çok uzun bir kelime var.");
+    if (phones.ids.length > 160) throw new Error("A word is too long to synthesize.");
     const before = performance.now();
     const audio = await synthesize(phones, voice, speed);
     modelTime += performance.now() - before;
@@ -114,7 +114,7 @@ async function speak({ id, text, voice, speed }) {
       phonemes: phones.symbols.join(" "), audio: heard, sampleRate: config.sample_rate }, [heard.buffer]);
   }
   if (!chunks.length) {
-    postMessage({ type: "error", id, message: "Metin okunamadı.", plain: true });
+    postMessage({ type: "error", id, message: "No text could be pronounced.", plain: true });
     return;
   }
   const length = chunks.reduce((sum, chunk) => sum + chunk.length, 0);
@@ -131,15 +131,15 @@ async function speak({ id, text, voice, speed }) {
 onmessage = async ({ data }) => {
   try {
     if (data.type === "load") {
-      if (!ORT) throw new Error("ONNX Runtime yüklenemedi.");
-      status("Kurmancî fonem motoru yükleniyor");
+      if (!ORT) throw new Error("Could not load ONNX Runtime.");
+      status("Loading the Kurmancî phonemizer");
       const response = await fetch(`model.json?v=${VERSION}`);
-      if (!response.ok) throw new Error(`Model ayarları okunamadı (${response.status})`);
+      if (!response.ok) throw new Error(`Could not read the model configuration (${response.status})`);
       config = await response.json();
-      if (config.language !== "ku" || !config.kurmanci_prosody) throw new Error("Kurmancî model dosyası uyuşmuyor.");
+      if (config.language !== "ku" || !config.kurmanci_prosody) throw new Error("The model file does not match this Kurmancî release.");
       phonemize = await globalThis.loadKurmanciPhonemizer(config.symbols);
-      status("Model yükleniyor");
-      const bytes = await download("model.onnx", "Model yükleniyor");
+      status("Loading model");
+      const bytes = await download("model.onnx", "Loading model");
       ort.env.wasm.wasmPaths = ORT;
       ort.env.wasm.numThreads = 1;
       session = await ort.InferenceSession.create(bytes, { executionProviders: ["wasm"] });
