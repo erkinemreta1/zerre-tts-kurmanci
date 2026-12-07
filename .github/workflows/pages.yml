@@ -1,0 +1,39 @@
+name: Deploy Kurmanci demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download and verify the published Kurmanci graph
+        working-directory: web/public
+        run: |
+          base=https://huggingface.co/erkint/zerre-tts-kurmanci/resolve/acb983f2ddf002e2392c3dd391c37fc487428cae
+          curl --retry 3 -fsSL "$base/model.onnx" -o model.onnx
+          curl --retry 3 -fsSL "$base/model.json" -o model.json
+          curl --retry 3 -fsSL "$base/SHA256SUMS" -o SHA256SUMS
+          grep -E '  model\.(onnx|json)$' SHA256SUMS | sha256sum --check --strict
+          rm SHA256SUMS
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: web/public
+      - uses: actions/deploy-pages@v4
+        id: deployment
